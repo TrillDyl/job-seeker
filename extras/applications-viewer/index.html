@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Job applications</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#1a1a19);--ink:light-dark(#111,#f3f3f0);--soft:light-dark(#5c5c58,#a9a9a3);--plane:light-dark(#ededea,#262624);--line:light-dark(#d8d8d4,#3b3b38);--mark:#ffe600;--bad:light-dark(#b3261e,#ff8a80)}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Hanken Grotesk","Helvetica Neue",Arial,sans-serif;display:grid;grid-template:auto minmax(0,1fr)/minmax(280px,380px) minmax(0,1fr)}
+header{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:12px 28px;align-items:center;padding:16px 24px;border-bottom:1px solid var(--line)}
+h1{font-size:22px;font-weight:600;margin:0}
+h2{font-size:34px;line-height:1.08;font-weight:600;margin:0}
+h3{font-size:18px;font-weight:600;margin:32px 0 10px}
+p{margin:0}
+button,select,input,textarea,.btn{font:inherit;color:inherit;background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:9px 14px;min-height:44px}
+button,.btn,select{cursor:pointer}
+.btn{display:inline-flex;align-items:center;text-decoration:none}
+button:hover,.btn:hover{border-color:var(--ink)}
+:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
+.main{background:var(--mark);color:#111;border-color:var(--mark);font-weight:600}
+.tabs{display:flex;gap:4px}
+.tabs button{border:0;border-bottom:3px solid transparent;border-radius:0}
+.tabs [aria-selected=true]{border-color:var(--ink);font-weight:600}
+#find{margin-left:auto;width:min(260px,100%)}
+nav{overflow:auto;border-right:1px solid var(--line)}
+nav button{display:grid;grid-template-columns:46px minmax(0,1fr);gap:0 12px;width:100%;text-align:left;border:0;border-bottom:1px solid var(--line);border-radius:0;padding:14px 24px}
+nav button[aria-current=true]{background:var(--plane)}
+nav b{grid-row:span 2;font-size:20px;font-weight:600}
+nav small,.soft{color:var(--soft);font-size:14px}
+main{overflow:auto;padding:28px clamp(16px,4vw,48px) 60px}
+.wrap{max-width:900px}
+.empty{padding:28px 24px;color:var(--soft)}
+.empty strong{display:block;color:var(--ink);font-size:18px}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:18px}
+dl{display:grid;grid-template-columns:110px minmax(0,1fr);gap:6px 16px;margin:22px 0 0}
+dt{color:var(--soft)}dd{margin:0}
+.note{background:var(--plane);padding:12px 16px;margin-top:18px;border-radius:6px}
+iframe{width:100%;height:760px;border:1px solid var(--line);background:#fff;margin-top:10px}
+.qa{border-top:1px solid var(--line);padding:14px 0;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 14px}
+.qa label{font-weight:600}
+.qa textarea{grid-column:1;width:100%;resize:vertical;padding:9px 12px}
+.qa button{align-self:start}
+.qa .soft{grid-column:1/-1}
+.tag{font-size:13px;font-weight:400;color:var(--soft);margin-left:8px}
+.need{color:var(--bad)}
+ol{padding-left:20px;margin:0}
+#msg{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 18px;border-radius:6px}
+#msg:empty{display:none}
+#back{display:none}
+@media(max-width:760px){body{grid-template-columns:minmax(0,1fr)}header{padding:12px 16px}#find{margin:0;width:100%}nav{border:0}nav button{padding:14px 16px}main{display:none}.open nav{display:none}.open main{display:block}#back{display:inline-flex;margin-bottom:16px}h2{font-size:27px}iframe{height:480px}}
+</style>
+</head>
+<body>
+<header><h1>Job applications</h1><div class="tabs" role="tablist" id="tabs"></div><input id="find" type="search" placeholder="Search company or role" aria-label="Search company or role"></header>
+<nav id="list" aria-label="Applications"></nav>
+<main id="view"></main>
+<div id="msg" role="status"></div>
+<script>
+{
+const $=id=>document.getElementById(id),esc=s=>String(s??'').replace(/[&<>"']/g,c=>`&#${c.charCodeAt(0)};`);
+const SENT=['Applied','Responded','Assessment','Interview','Offer','Hired','Rejected'];
+const TABS={sent:['Submitted',r=>SENT.includes(r.status)],ready:['Ready to submit',r=>r.status==='Evaluated'&&r.resumeFile],all:['All',()=>true]};
+let rows=[],states=[],name='',tab='sent',cur=null,doc='resume',timer;
+const today=()=>{const d=new Date();return[d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-')};
+const nice=s=>{if(!/^\d{4}-\d\d-\d\d$/.test(s||''))return s||'';const[y,m,d]=s.split('-');return new Date(y,m-1,d).toLocaleDateString(undefined,{month:'short',day:'numeric',year:'numeric'})};
+const say=t=>{$('msg').textContent=t;clearTimeout(timer);timer=setTimeout(()=>$('msg').textContent='',2600)};
+const post=async(u,b)=>{const r=await fetch(u,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(b)}),j=await r.json();if(!r.ok)throw Error(j.error);return j};
+const shown=()=>{const q=$('find').value.trim().toLowerCase();return rows.filter(TABS[tab][1]).filter(r=>(r.company+' '+r.role).toLowerCase().includes(q)).sort((a,b)=>tab==='sent'?(b.submitted||b.date).localeCompare(a.submitted||a.date)||b.score-a.score:b.score-a.score)};
+function list(){
+  $('tabs').innerHTML=Object.entries(TABS).map(([k,[n,f]])=>`<button role="tab" id="tab-${k}" data-tab="${k}" aria-selected="${k===tab}">${n} (${rows.filter(f).length})</button>`).join('');
+  const s=shown();
+  $('list').innerHTML=s.map(r=>`<button data-num="${r.num}" aria-current="${r.num===cur}"><b>${r.score?.toFixed(1)??'–'}</b><span>${esc(r.company)}</span><small>${esc(r.role)}<br>${SENT.includes(r.status)?esc(r.status)+(r.submitted?', submitted '+nice(r.submitted):''):esc(r.pay||r.status)}</small></button>`).join('')||
+   `<div class="empty">${$('find').value?'<strong>No matches</strong>Try another company or role.':tab==='sent'?'<strong>Nothing submitted yet</strong>Open "Ready to submit", send an application from the company\'s site, then mark it as submitted. It will appear here.':'<strong>Nothing here</strong>'}</div>`;
+}
+function view(){
+  const r=rows.find(x=>x.num===cur);document.body.classList.toggle('open',!!r);
+  if(!r){$('view').innerHTML='<p class="soft">Choose an application to see its resume, cover letter and answers.</p>';return}
+  const sent=SENT.includes(r.status),need=(r.answers||[]).filter(a=>a.kind==='you'&&!a.a).length;
+  const docs=[['resume','Resume',r.resumeFile],['cover','Cover letter',r.coverFile]].filter(d=>d[2]);if(!docs.some(d=>d[0]===doc))doc=docs[0]?.[0];
+  const file=docs.find(d=>d[0]===doc);
+  $('view').innerHTML=`<div class="wrap"><button id="back">Back to list</button>
+  <p class="soft">${esc(r.company)}</p><h2>${esc(r.role)}</h2>
+  <div class="row">${r.url&&/^https?:/.test(r.url)?`<a class="btn ${sent?'':'main'}" href="${esc(r.url)}" target="_blank" rel="noopener noreferrer">${sent?'Open posting':'Open application'}</a>`:''}
+  ${sent?`<label for="status">Status</label><select id="status">${states.filter(s=>s!=='Evaluated').map(s=>`<option ${s===r.status?'selected':''}>${s}</option>`).join('')}</select>${r.history?.length?'<button id="undo">Undo last change</button>':''}`:`<label for="on">Submitted on</label><input id="on" type="date" value="${today()}" max="${today()}"><button id="sent">Mark as submitted</button>`}</div>
+  ${r.warning?`<p class="note">${esc(r.warning)}</p>`:''}
+  <dl><dt>Score</dt><dd>${r.score??'–'} out of 5</dd>${r.submitted?`<dt>Submitted</dt><dd>${nice(r.submitted)}</dd>`:''}${[['Pay',r.pay],['Location',r.location],['Travel',r.travel],['Why',r.verdict||r.notes],['Main gap',r.gap],['Posted',nice(r.posted)]].filter(x=>x[1]).map(([a,b])=>`<dt>${a}</dt><dd>${esc(b)}</dd>`).join('')}<dt>Evaluation</dt><dd><a href="/file/${r.num}/report" target="_blank" style="color:inherit">Read the full report</a></dd></dl>
+  ${r.answers?.length?`<h3>Application answers${need?` <span class="tag need">${need} need you</span>`:''}</h3><p class="soft" style="margin-bottom:12px">Edits save as you type. Copy each answer into the company's form.</p>${r.answers.map((a,i)=>`<div class="qa"><label for="a${i}">${esc(a.q)}<span class="tag ${a.kind==='you'&&!a.a?'need':''}">${a.kind==='you'?(a.a?'':'Needs you'):a.kind==='draft'?'Draft, check it':''}</span></label><button data-copy="a${i}">Copy</button><textarea id="a${i}" data-key="${i}" rows="${Math.min(7,Math.ceil((a.a||'').length/85)||1)}">${esc(a.a)}</textarea>${a.note?`<span class="soft">${esc(a.note)}</span>`:''}</div>`).join('')}`:''}
+  ${docs.length?`<h3>Documents</h3><div class="row" style="margin:0">${docs.map(([k,n])=>`<button data-doc="${k}" aria-pressed="${k===doc}" style="${k===doc?'border-color:var(--ink);font-weight:600':''}">${n}</button>`).join('')}<a class="btn" href="/file/${r.num}/${doc}" download="${esc([name,doc==='cover'?'Cover-Letter':'Resume',r.company].filter(Boolean).join('-').replace(/[^\p{L}\p{N}]+/gu,'-')+'.pdf')}">Download PDF</a></div><iframe title="${file[1]}" src="/file/${r.num}/${doc}"></iframe>`:''}
+  ${r.cover?`<div class="qa" style="border:0"><label for="cover">Cover letter text<span class="tag">Changes here don't alter the PDF</span></label><button data-copy="cover">Copy</button><textarea id="cover" data-key="cover" rows="12">${esc(r.cover)}</textarea></div>`:''}
+  ${r.history?.length?`<h3>History</h3><ol>${r.history.map(h=>`<li>${nice(h.date)}: ${esc(h.from)} to ${esc(h.to)}</li>`).join('')}</ol>`:''}</div>`;
+}
+async function load(){const j=await(await fetch('/api/applications')).json();rows=j.rows;states=j.states;name=j.name;list();view()}
+async function status(b,t){try{await post('/api/status',{num:cur,...b});await load();say(t)}catch(e){await load();say(e.message)}}
+document.addEventListener('click',async e=>{
+  const b=e.target.closest('button');if(!b)return;
+  if(b.dataset.tab){tab=b.dataset.tab;cur=innerWidth>760?shown()[0]?.num??null:null;list();view()}
+  else if(b.dataset.num){cur=+b.dataset.num;doc='resume';list();view();$('view').scrollTop=0}
+  else if(b.dataset.doc){doc=b.dataset.doc;const y=$('view').scrollTop;view();$('view').scrollTop=y}
+  else if(b.dataset.copy){const f=$(b.dataset.copy);if(!f.value)return say('Nothing to copy yet');try{await navigator.clipboard.writeText(f.value)}catch{f.select();document.execCommand('copy')}say('Copied')}
+  else if(b.id==='back'){cur=null;list();view()}
+  else if(b.id==='sent'){const d=$('on').value;if(!d)return say('Choose the date you submitted it');tab='sent';status({status:'Applied',date:d},'Marked as submitted')}
+  else if(b.id==='undo')status({status:'Applied',undo:true},'Undone');
+});
+document.addEventListener('change',e=>{if(e.target.id==='status')status({status:e.target.value},'Status updated')});
+const wait={};
+document.addEventListener('input',e=>{
+  if(e.target.id==='find')return list();
+  const k=e.target.dataset.key;if(k===undefined)return;
+  const num=cur,text=e.target.value,r=rows.find(x=>x.num===num);if(k==='cover')r.cover=text;else r.answers[k].a=text;
+  clearTimeout(wait[num+k]);wait[num+k]=setTimeout(()=>post('/api/answer',{num,key:k,text}).then(()=>say('Saved'),x=>say('Not saved: '+x.message)),500);
+});
+load().then(()=>{if(!rows.some(TABS.sent[1]))tab='ready';if(innerWidth>760)cur=shown()[0]?.num??null;list();view()}).catch(()=>{$('view').textContent='Could not load your applications. Restart the viewer and refresh this page.'});
+}
+</script>
+</body>
+</html>

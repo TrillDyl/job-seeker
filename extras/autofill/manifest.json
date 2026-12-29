@@ -1,0 +1,17 @@
+{
+  "manifest_version": 3,
+  "name": "Job application autofill",
+  "version": "1.0",
+  "description": "Fills the open application form from your local applications viewer. You review it and submit.",
+  "permissions": ["activeTab", "scripting"],
+  "host_permissions": [
+    "http://localhost:4380/*",
+    "https://*.greenhouse.io/*",
+    "https://jobs.ashbyhq.com/*",
+    "https://*.lever.co/*",
+    "https://ats.rippling.com/*",
+    "https://*.myworkdayjobs.com/*"
+  ],
+  "background": { "service_worker": "background.js" },
+  "action": { "default_title": "Fill this application" }
+}

@@ -2,6 +2,8 @@
 
 An open-source AI job search agent. This is a fork of [career-ops](https://github.com/career-ops-hq/career-ops), created by [Santiago Fernández de Valderrama](https://santifer.io) and released under the [MIT License](LICENSE). It is not affiliated with or endorsed by the career-ops project.
 
+This fork adds [extras](extras/README.md): a local applications viewer, a form autofill extension that never submits for you, and a macOS scan launcher.
+
 The original career-ops README follows. Its first-person story, results and install links are the original author's and point to career-ops.
 
 ---
