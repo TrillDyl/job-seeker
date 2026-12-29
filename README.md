@@ -1,3 +1,11 @@
+# job-seeker
+
+An open-source AI job search agent. This is a fork of [career-ops](https://github.com/career-ops-hq/career-ops), created by [Santiago Fernández de Valderrama](https://santifer.io) and released under the [MIT License](LICENSE). It is not affiliated with or endorsed by the career-ops project.
+
+The original career-ops README follows. Its first-person story, results and install links are the original author's and point to career-ops.
+
+---
+
 <p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/wordmark-dark.svg"><img src="docs/wordmark-light.svg" alt="career-ops" width="250" height="56"></picture></p>
 
 <p align="center">The open-source AI job search agent.</p>
